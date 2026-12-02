@@ -21,7 +21,7 @@ asap_accepted_audiences = { "{{.projects.jitsi.jwt.app_audience}}" }
 external_service_secret = "{{.projects.jitsi.service.turn.secret}}"; -- secret ключ TURN сервера
 external_services = {
      { type = "stun", host = "{{.projects.jitsi.service.turn.host}}", port = {{.projects.jitsi.service.turn.port}} },
-     {{if contains .projects.jitsi.service.turn.use_protocols "udp" }}{ type = "turn", host = "{{.projects.jitsi.service.turn.host}}", port = {{.projects.jitsi.service.turn.tls_port}}, transport = "udp", secret = true, ttl = 86400, algorithm = "turn" },{{end}}
+     {{if contains .projects.jitsi.service.turn.use_protocols "udp" }}{ type = "turn", host = "{{.projects.jitsi.service.turn.host}}", port = {{.projects.jitsi.service.turn.port}}, transport = "udp", secret = true, ttl = 86400, algorithm = "turn" },{{end}}
      {{if contains .projects.jitsi.service.turn.use_protocols "tcp" }}{ type = "turns", host = "{{.projects.jitsi.service.turn.host}}", port = {{.projects.jitsi.service.turn.tls_port}}, transport = "tcp", secret = true, ttl = 86400, algorithm = "turn" },{{end}}
 };
 
