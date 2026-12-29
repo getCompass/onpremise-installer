@@ -13,19 +13,19 @@ upstream prosody {
 
 upstream v0 {
     zone upstreams 64K;
-    server xmpp.meet.jitsi:52800;
+    server prosody-{{.projects.jitsi.label}}-v0:52800;
     keepalive 2;
 }
 
 upstream v1 {
     zone upstreams 64K;
-    server xmpp.meet.jitsi:52801;
+    server prosody-{{.projects.jitsi.label}}-v1:52801;
     keepalive 2;
 }
 
 upstream v2 {
     zone upstreams 64K;
-    server xmpp.meet.jitsi:52802;
+    server prosody-{{.projects.jitsi.label}}-v2:52802;
     keepalive 2;
 }
 

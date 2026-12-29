@@ -106,7 +106,7 @@ services:
         parallelism: 0
         order: "stop-first"
     healthcheck:
-      test: "nc -z jicofo-jitsi 8888 && curl -sf -o /dev/null http://xmpp.meet.jitsi:5280/http-bind || exit 1 && curl -sf -o /dev/null http://xmpp.meet.jitsi:52800/http-bind || exit 1 && curl -sf -o /dev/null http://xmpp.meet.jitsi:52801/http-bind || exit 1 && curl -sf -o /dev/null http://xmpp.meet.jitsi:52802/http-bind || exit 1"
+      test: "nc -z jicofo-{{.projects.jitsi.label}} 8888 && curl -sf -o /dev/null http://xmpp.meet.jitsi:5280/http-bind && curl -sf -o /dev/null http://prosody-{{.projects.jitsi.label}}-v0:52800/http-bind && curl -sf -o /dev/null http://prosody-{{.projects.jitsi.label}}-v1:52801/http-bind && curl -sf -o /dev/null http://prosody-{{.projects.jitsi.label}}-v2:52802/http-bind"
       interval: "4s"
       timeout: "8s"
       retries: 2
@@ -249,8 +249,6 @@ services:
       retries: 20
     networks:
       monolith-{{$service_label}}-private:
-        aliases:
-           - xmpp.meet.jitsi
 
   # XMPP server
   prosody-{{.projects.jitsi.label}}-v1:
@@ -296,8 +294,6 @@ services:
       retries: 20
     networks:
       monolith-{{$service_label}}-private:
-        aliases:
-           - xmpp.meet.jitsi
 
   # XMPP server
   prosody-{{.projects.jitsi.label}}-v2:
@@ -344,8 +340,6 @@ services:
       retries: 20
     networks:
       monolith-{{$service_label}}-private:
-        aliases:
-           - xmpp.meet.jitsi
 
   # Focus component
   jicofo-{{.projects.jitsi.label}}:

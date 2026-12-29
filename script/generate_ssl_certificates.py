@@ -9,7 +9,7 @@ from cryptography.x509.oid import NameOID
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from cryptography.hazmat.primitives.serialization import load_pem_private_key
 
 import ipaddress
@@ -97,6 +97,7 @@ def start():
     except FileNotFoundError:
         ca_pubkey_path, ca_privkey_path = create_root_certificate()
 
+    create_trusted_key_pair()
     create_host_certificate(config.get("host_ip"), ca_pubkey_path, ca_privkey_path)
 
 
@@ -205,6 +206,33 @@ def create_root_certificate() -> Tuple[Path, Path]:
         "Корневой ключ сохранен по следующему пути: "
         + scriptutils.warning(str(privkey_path.resolve()))
     )
+    return pubkey_path, privkey_path
+
+
+def create_trusted_key_pair() -> Tuple[Path, Path]:
+    CN = "compassTrusted"
+    pubkey_path = cert_path / (CN + ".pub")
+    privkey_path = cert_path / (CN + ".key")
+
+    if pubkey_path.exists() and privkey_path.exists() and not force:
+        return pubkey_path, privkey_path
+
+    loader = Loader(
+        "Генерируем trusted ECDSA-пару для подписи startup-ответа",
+        "Сгенерировали trusted ECDSA-пару",
+    ).start()
+    key = ec.generate_private_key(ec.SECP256R1(), backend=default_backend())
+
+    pubkey_path.write_bytes(key.public_key().public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    ))
+    privkey_path.write_bytes(key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    ))
+    loader.success()
     return pubkey_path, privkey_path
 
 

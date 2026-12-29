@@ -499,9 +499,9 @@ def backup_db(installer_dir: str, backups_folder: str = None, backup_name_format
         cmd.extend(["--backups-folder", backups_folder])
     if backup_name_format:
         cmd.extend(["--backup-name-format", backup_name_format])
-    if threshold_percent:
+    if threshold_percent is not None and str(threshold_percent) != "":
         cmd.extend(["--free-threshold-percent", str(threshold_percent)])
-    if auto_cleaning_limit:
+    if auto_cleaning_limit is not None and str(auto_cleaning_limit) != "":
         cmd.extend(["--auto-cleaning-limit", str(auto_cleaning_limit)])
     if userbot_notice_chat_id:
         cmd.extend(["--userbot-notice-chat-id", userbot_notice_chat_id])

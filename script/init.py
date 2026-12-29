@@ -1782,6 +1782,7 @@ def start():
     new_values = init_icap(new_values)
     new_values = init_proxy(new_values)
     new_values = init_siem(new_values)
+    new_values = init_mobile(new_values)
 
     if new_values.get("local_license"):
         new_values["server_tag_list"] += ["local_license"]
@@ -1901,6 +1902,26 @@ def init_global(values_initial_dict: dict, values_path: Path, environment: str) 
         if new_value is not None:
             new_value = process_post_value(new_value, required_root_field)
             new_values[required_root_field["name"]] = new_value
+
+    return new_values
+
+
+def init_mobile(new_values: dict) -> dict:
+    field = {
+        "name": "block_rooted_devices.is_enabled",
+        "comment": "Запрет доступа с устройств с root-доступом и jailbreak",
+        "default_value": False,
+        "type": "bool",
+        "ask": True,
+        "is_required": False,
+    }
+    mobile_values = new_values.get("mobile")
+    new_value, _ = process_field(field, "mobile", "mobile", mobile_values or {}, new_values, config, config_path)
+
+    if new_value is not None:
+        if mobile_values is None:
+            new_values["mobile"] = {}
+        nested_set(new_values, "mobile.need_block_rooted_devices", new_value)
 
     return new_values
 

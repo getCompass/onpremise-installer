@@ -15,6 +15,8 @@ from typing import Tuple, Optional, List, Union
 
 KNOWN_SSH_SERVERS = ["dropbear", "sshd"]
 
+DOCKER_INTERFACES = ("docker_gwbridge", "docker0")
+
 NETSTAT_UTIL_ADDRESS_COLUMN = {
     "ss": 5,
     "netstat": 4,
@@ -78,6 +80,9 @@ def get_firewall_rules_description(ssh_ports: List[str]) -> str:
   - 53794/tcp (Веб-установщик) - для установки Compass On-Premise через веб-интерфейс
   - 10000/udp (Jitsi) - для медиатрафика видеозвонков и конференций
 
+Будут разрешены входящие соединения с локальных интерфейсов Docker:
+  - %s - для внутреннего взаимодействия контейнеров с сервисами хоста
+
 Будут разрешены входящие соединения с внешних IP:
   - 45.92.177.63:443 (TCP) - сервер лицензий Compass (только для активации, после активации можно закрыть)
   - 77.223.115.66:10000 (UDP) - coturn сервер для ВКС
@@ -85,7 +90,7 @@ def get_firewall_rules_description(ssh_ports: List[str]) -> str:
 Будут разрешены исходящие соединения к внешним IP:
   - 45.92.177.63:443 (TCP) - сервер лицензий Compass
   - 77.223.115.66:443 (TCP) - coturn сервер для ВКС
-""" % ", ".join(ssh_ports)
+""" % (", ".join(ssh_ports), ", ".join(DOCKER_INTERFACES))
     return description.strip()
 
 
@@ -138,6 +143,41 @@ def configure_firewalld(ssh_ports: List[str]) -> Tuple[bool, str]:
             if result.returncode != 0:
                 print(f"[WARN] Не удалось добавить правило для {ip}:{port}")
 
+        # Разрешаем трафик с Docker-интерфейсов, если они еще не в доверенной зоне
+        for iface in DOCKER_INTERFACES:
+            runtime_zone = subprocess.run(
+                ["firewall-cmd", f"--get-zone-of-interface={iface}"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            perm_zone = subprocess.run(
+                ["firewall-cmd", "--permanent", f"--get-zone-of-interface={iface}"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            zones = {
+                runtime_zone.stdout.strip() if runtime_zone.returncode == 0 else "",
+                perm_zone.stdout.strip() if perm_zone.returncode == 0 else "",
+            }
+            if zones & {"docker", "trusted"}:
+                continue
+
+            result = subprocess.run(
+                [
+                    "firewall-cmd",
+                    "--permanent",
+                    "--zone=trusted",
+                    f"--change-interface={iface}",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            if result.returncode != 0:
+                print(f"[WARN] Не удалось добавить интерфейс {iface} в зону trusted: {result.stderr}")
+
         # Применяем изменения
         result = subprocess.run(
             ["firewall-cmd", "--reload"],
@@ -162,17 +202,29 @@ def configure_nftables(ssh_ports: List[str]) -> Tuple[bool, str]:
         Tuple[bool, str]: (успех, сообщение об ошибке)
     """
 
+    docker_interfaces_block = "\n        ".join(
+        f'iifname "{iface}" accept' for iface in DOCKER_INTERFACES
+    )
     ssh_ports_block = ""
     for port in ssh_ports:
         ssh_ports_block += f"tcp dport {port} accept\n"
     try:
-        # Создаем базовую таблицу и цепочки, если их нет
+        # Создаем базовую таблицу и цепочки, если их нет, и очищаем их перед применением правил
         nft_script = """
+add table inet filter
+add chain inet filter input { type filter hook input priority 0; }
+add chain inet filter forward { type filter hook forward priority 0; }
+add chain inet filter output { type filter hook output priority 0; }
+flush chain inet filter input
+flush chain inet filter forward
+flush chain inet filter output
 table inet filter {
     chain input {
         type filter hook input priority 0;
         # Разрешаем loopback
         iif lo accept
+        # Разрешаем входящий трафик с Docker-интерфейсов
+        %s
         # Разрешаем установленные соединения
         ct state established,related accept
         # Разрешаем SSH
@@ -202,7 +254,7 @@ table inet filter {
         accept
     }
 }
-""" % ssh_ports_block
+""" % (docker_interfaces_block, ssh_ports_block)
         # Применяем правила
         result = subprocess.run(
             ["nft", "-f", "-"],
@@ -254,6 +306,14 @@ def configure_iptables(ssh_ports: List[str]) -> Tuple[bool, str]:
             check=True,
             timeout=10,
         )
+
+        # Разрешаем входящий трафик с Docker-интерфейсов
+        for iface in DOCKER_INTERFACES:
+            subprocess.run(
+                ["iptables", "-A", "INPUT", "-i", iface, "-j", "ACCEPT"],
+                check=True,
+                timeout=10,
+            )
 
         # Разрешаем установленные соединения
         subprocess.run(

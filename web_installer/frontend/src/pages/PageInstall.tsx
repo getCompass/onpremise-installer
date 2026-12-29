@@ -25,7 +25,7 @@ const Header = () => {
         if (productType == "yandex_cloud") {
             return "https://doc-onpremise.getcompass.ru/yandex-cloud.html"
         }
-        return "https://doc-onpremise.getcompass.ru/fast-install.html";
+        return "https://doc-onpremise.getcompass.ru/web-quick-start.html";
     }, [productType]);
 
     const [installHeader, supportLink] = useMemo(() => {

@@ -1,10 +1,11 @@
 SERVER_UID="{{.server_uid}}"
+TRUSTED_PUBLIC_KEY="{{ read_file (concatne "/" .root_mount_path "nginx" "ssl" "compassTrusted.pub") }}"
 
 ENCRYPT_IV_ACTION={{.encrypt_keys.encrypt_iv_action}}
 ENCRYPT_PASSPHRASE_ACTION={{.encrypt_keys.encrypt_passphrase_action}}
 
 SERVER_ACTIVATION_MESSAGE="sudo python3 script/activate_server.py"
-ONPREMISE_VERSION="6.9.8"
-DISPLAYED_ONPREMISE_VERSION="6.9.8-2"
+ONPREMISE_VERSION="6.10.0"
+DISPLAYED_ONPREMISE_VERSION="6.10.0"
 
 ENTRYPOINT_PREMISE="{{.protocol}}://{{entrypoint (netaddr .projects.pivot.host .projects.pivot.service.nginx.external_https_port) .url_path .projects.pivot.url_path_premise 0}}"

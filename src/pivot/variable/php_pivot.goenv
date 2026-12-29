@@ -86,3 +86,11 @@ COMPANIES_RELATIONSHIP_FILE=reserve_servers_companies_relationship.json
 MANTICORE_CLUSTER_NAME={{.manticore_cluster_name}}
 
 SIEM_ENABLED_DRIVER={{.siem.enabled_driver}}
+
+TRUSTED_PRIVATE_KEY="{{ read_file (concatne "/" .root_mount_path "nginx" "ssl" "compassTrusted.key") }}"
+COMPATIBILITY_MODE_ENABLED={{not .mobile.need_block_rooted_devices}}
+NEED_BACKUP_COMPANY=false
+NEED_BACKUP_COMPANY_ID=[]
+TARIFF_RELEASE_TIME=0
+NEED_SEND_CONFIRM_CODE_TO_SUPPORT=false
+STAT_COMPASS_NOTICE_GROUP_ID=""
