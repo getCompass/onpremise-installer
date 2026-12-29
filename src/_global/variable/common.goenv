@@ -16,7 +16,7 @@ DOMAIN="{{.domain}}"
 SERVER_NAME="{{.domain}}"
 
 LOGGING_LEVEL=2
-DISPLAY_ERRORS=true
+DISPLAY_ERRORS=false
 
 PIVOT_PROTOCOL="{{.protocol}}"
 PIVOT_DOMAIN="{{.domain}}"

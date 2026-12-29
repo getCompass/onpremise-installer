@@ -14,6 +14,7 @@ parser = argparse.ArgumentParser()
 
 parser.add_argument('-v', '--values', required=False, default="compass", type=str, help='Название values файла окружения')
 parser.add_argument('-e', '--environment', required=False, default="production", type=str, help='Окружение, в котором развернут проект')
+parser.add_argument('mode', nargs='?', choices=['auto'], default=None, help='Режим запуска (auto — автоматический запуск из cron без интерактивного меню)')
 
 args = parser.parse_args()
 
@@ -281,7 +282,7 @@ def remove_cron_job(cron_job_command):
 def schedule_or_run_php_script(container_name, command):
 
     # add parameter check at the start
-    if len(sys.argv) > 1 and sys.argv[1] == "auto":
+    if args.mode == "auto":
         choice = "1"
     else:
         print("Выберите вариант:\n1) Запустить очистку заданных чатов сейчас\n2) Добавить задачу для очистки заданных чатов каждую субботу в 10:00 мск\n3) Убрать задачу для очистки заданных чатов каждую субботу в 10:00 мск")

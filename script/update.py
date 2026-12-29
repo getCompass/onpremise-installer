@@ -806,6 +806,82 @@ while n <= timeout:
 sleep(60)
 loader.success()
 
+# ждем готовности сервисов Jitsi (ВКС), если они развернуты в стаке
+jitsi_label = values_dict.get("projects", {}).get("jitsi", {}).get("label", "jitsi")
+jitsi_service_suffix_list = [
+    f"prosody-{jitsi_label}",
+    f"prosody-{jitsi_label}-v0",
+    f"prosody-{jitsi_label}-v1",
+    f"prosody-{jitsi_label}-v2",
+    f"jicofo-{jitsi_label}",
+    f"jvb-{jitsi_label}",
+    f"web-{jitsi_label}",
+]
+deployed_jitsi_service_name_list = []
+all_stack_services = {
+    s.name: s for s in client.services.list(filters={"name": f"{stack_name}_"})
+}
+for suffix in jitsi_service_suffix_list:
+    full_name = f"{stack_name}_{suffix}"
+    if full_name in all_stack_services:
+        deployed_jitsi_service_name_list.append(full_name)
+
+if len(deployed_jitsi_service_name_list) > 0:
+    timeout = 360
+    n = 0
+    loader = Loader(
+        "Ждем готовности сервисов Jitsi",
+        "Сервисы Jitsi готовы",
+        "Сервисы Jitsi не успели перейти в состояние healthy",
+    )
+    loader.start()
+
+    while n <= timeout:
+        all_ready = True
+        current_services = {
+            s.name: s for s in client.services.list(filters={"name": f"{stack_name}_"})
+        }
+        healthy_container_names = [
+            c.name for c in client.containers.list(filters={"name": f"{stack_name}_", "health": "healthy"})
+        ]
+        all_local_container_names = [
+            c.name for c in client.containers.list(all=True, filters={"name": f"{stack_name}_"})
+        ]
+
+        for full_name in deployed_jitsi_service_name_list:
+            svc = current_services.get(full_name)
+            if svc is None:
+                all_ready = False
+                break
+
+            update_status = svc.attrs.get("UpdateStatus")
+            if update_status is not None and update_status.get("State") != "completed":
+                all_ready = False
+                break
+
+            prefix = f"{full_name}."
+            has_local_container = any(name.startswith(prefix) for name in all_local_container_names)
+            if has_local_container:
+                if not any(name.startswith(prefix) for name in healthy_container_names):
+                    all_ready = False
+                    break
+            else:
+                tasks = svc.tasks(filters={"desired-state": "running"})
+                if not any(t.get("Status", {}).get("State") == "running" for t in tasks):
+                    all_ready = False
+                    break
+
+        if all_ready:
+            loader.success()
+            break
+
+        n += 5
+        sleep(5)
+        if n > timeout:
+            loader.error()
+            print(scriptutils.warning("Часть сервисов Jitsi не успела стать healthy за отведенное время — проверьте docker service ls"))
+            break
+
 # Если версия меньше 4.1.0 - обновляем конфиги пространств
 if not is_restore_db and Version(current_version) < Version("4.1.0"):
 

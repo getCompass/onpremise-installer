@@ -328,3 +328,14 @@ web.is_enabled: true
 # Тип данных: число
 # Пример: web.service.external_port: 31107
 web.service.external_port: 31107
+
+# Запрет доступа с устройств с root-доступом и jailbreak
+#
+# Если параметр включен, мобильные приложения для Android и iOS не будут работать
+# на устройствах с root-доступом (Android) или jailbreak (iOS). При запуске на таком
+# устройстве пользователь увидит экран с сообщением о том, что устройство не поддерживается,
+# и не сможет войти в приложение.
+#
+# Тип данных: булево значение, true\false
+# Пример: mobile.block_rooted_devices.is_enabled: false
+mobile.block_rooted_devices.is_enabled: false

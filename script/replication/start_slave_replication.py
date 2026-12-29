@@ -278,7 +278,7 @@ def mysql_start_replication(current_values: Dict, found_container: docker.models
     gtid_val = parse_gtid_from_backup_meta(current_values, db_path)
     logging.info(f"Для старта репликации команды {space_id} используем следующий gtid: {gtid_val}")
     if gtid_val:
-        gtid_init_command = f"RESET MASTER; SET GLOBAL GTID_PURGED = '{gtid_val}'; "
+        gtid_init_command = f"STOP SLAVE; RESET SLAVE; RESET MASTER; SET GLOBAL GTID_PURGED = '{gtid_val}'; "
     else:
         if is_start_from_backup:
             confirm = input('Отсутствует gtid для установки SET GTID_PURGED при старте репликации. Продолжаем? [y/N]')
