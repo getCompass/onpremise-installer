@@ -17,6 +17,7 @@ sys.path.insert(0, parent_dir)
 
 from utils import scriptutils
 from replication.gtid import format_gtid_set, is_empty, parse_gtid_set, subtract
+from replication.manticore_cluster import demote_manticore_to_backup, promote_manticore_to_master
 from replication.mysql_fence import (
     build_peer_gtid_executed_command,
     build_peer_read_only_command,
@@ -220,6 +221,12 @@ def master_state_changed(current_values: Dict, monolith: DbConfig, space_config_
     disable_read_mode_db_list([monolith])
     disable_read_mode_db_list(space_config_obj_dict)
     logging.info(f"{state}: Выключили read-only режим в базах данных")
+
+    # переводим manticore в роль MASTER (pc.bootstrap=1 при non-primary и pc.weight=2)
+    manticore_result = promote_manticore_to_master(client, current_values, logger=logging)
+    if manticore_result in ("bootstrap-failed", "needs-manual-recovery", "error", "missing-container"):
+        message = f"Не удалось перевести кластер Manticore в MASTER ({manticore_result}) - требуется проверка статуса кластера"
+        send_userbot_keepalived_notice(message)
 
     logging.info(f"{state}: --- Завершили работу изменения состояния ---")
 
@@ -475,6 +482,9 @@ def backup_state_changed(current_values: Dict, monolith: DbConfig, space_config_
     lock_write_db_list(space_config_obj_dict)
     logging.info(f"{state}: Закрыли запись для баз данных")
 
+    # понижаем вес manticore до 1, чтобы backup не удерживал большинство голосов
+    demote_manticore_to_backup(client, current_values, logger=logging)
+
     # меняем master_service_label
     success = change_master_service_label(current_values)
 
@@ -716,6 +726,9 @@ def fault_state_changed(current_values: Dict, monolith: DbConfig, space_config_o
     lock_write_db_list([monolith], "monolith")
     lock_write_db_list(space_config_obj_dict)
     logging.info(f"{state}: Закрыли запись для баз данных")
+
+    # понижаем вес manticore до 1, чтобы fault-нода не удерживала большинство голосов
+    demote_manticore_to_backup(client, current_values, logger=logging)
 
     # меняем master_service_label
     success = change_master_service_label(current_values)

@@ -17,6 +17,7 @@ from utils import mysql_ssl
 from replication.monitor_utils import acquire_single_instance_lock, read_keepalived_last_state, release_single_instance_lock
 from replication.reconcile_utils import plan_configure_only_action, plan_replication_action
 from replication.configure_replication_firewall import ensure_firewall
+from replication.manticore_cluster import reconcile_manticore_cluster
 from pathlib import Path
 from time import sleep
 
@@ -414,10 +415,24 @@ def start():
                 db_label = str(db.space_id) if db.space_id > 0 else "monolith"
                 results[db_label] = ensure_db_replication(client, db, configure_only=True)
 
+            is_master_role = read_keepalived_last_state() not in ("backup", "fault")
+            manticore_result = reconcile_manticore_cluster(
+                client,
+                current_values,
+                is_master=is_master_role,
+                is_master_blocked=os.path.exists(MASTER_STATE_BLOCK_FILE_PATH),
+                logger=logging,
+            )
+
             failed_results = {label: result for label, result in results.items()
                               if result not in ("ok", "configured", "stopped-threads")}
             healed_results = {label: result for label, result in results.items()
                               if result in ("configured", "stopped-threads")}
+
+            if manticore_result == "bootstrapped":
+                healed_results["manticore"] = manticore_result
+            elif manticore_result in ("bootstrap-failed", "needs-manual-recovery", "error", "missing-container"):
+                failed_results["manticore"] = manticore_result
 
             if is_monitoring and (failed_results or healed_results):
                 message_parts = []
@@ -433,6 +448,7 @@ def start():
             return
 
         if os.path.exists(MASTER_STATE_BLOCK_FILE_PATH):
+            reconcile_manticore_cluster(client, current_values, is_master=False, is_master_blocked=True, logger=logging)
             logging.warning("Автовосстановление репликации пропущено: установлена блокировка перехода в Master")
 
             if is_monitoring:
@@ -445,10 +461,21 @@ def start():
             db_label = str(db.space_id) if db.space_id > 0 else "monolith"
             results[db_label] = ensure_db_replication(client, db)
 
+        manticore_result = reconcile_manticore_cluster(
+            client,
+            current_values,
+            is_master=False,
+            is_master_blocked=False,
+            logger=logging,
+        )
+
         failed_results = {label: result for label, result in results.items()
                           if result not in ("ok", "started", "restarted")}
         healed_results = {label: result for label, result in results.items()
                           if result in ("started", "restarted")}
+
+        if manticore_result in ("needs-manual-recovery", "error", "missing-container"):
+            failed_results["manticore"] = manticore_result
 
         if is_monitoring and (failed_results or healed_results):
             message_parts = []
