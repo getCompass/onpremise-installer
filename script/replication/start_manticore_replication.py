@@ -16,6 +16,7 @@ sys.path.insert(0, parent_dir)
 
 from utils import scriptutils, mysql_ssl
 from replication.endpoints import peer_manticore_endpoint
+from replication.manticore_cluster import build_cluster_options
 from pathlib import Path
 
 scriptutils.assert_replication_available()
@@ -142,11 +143,12 @@ def start():
     manticore_host = "manticore-%s" % domino_id
     manticore_port = domino["service"]["manticore"]["port"]
     cluster_ssl_options = build_cluster_ssl_options(current_values)
+    cluster_options = build_cluster_options(cluster_ssl_options, is_master=(replication_type == "master"))
 
     # инициализируем кластер в контейнере manticore
     print("Инициализируем кластер в контейнере manticore")
     if replication_type == "master":
-        mysql_command = "CREATE CLUSTER %s '%s' as options;" % (manticore_cluster_name, cluster_ssl_options)
+        mysql_command = "CREATE CLUSTER %s '%s' as options;" % (manticore_cluster_name, cluster_options)
     else:
 
         # пробуем удалить кластер, если ранее в мантикоре тот успел подняться
@@ -157,7 +159,7 @@ def start():
             pass
         manticore_join_target = peer_manticore_endpoint(current_values)
         mysql_command = "JOIN CLUSTER %s AT '%s' '%s' as options;" % (
-            manticore_cluster_name, manticore_join_target, cluster_ssl_options)
+            manticore_cluster_name, manticore_join_target, cluster_options)
     manticore_replication(found_monolith_container, mysql_command, manticore_host, manticore_port, 1)
 
     if need_update_company != 1:

@@ -899,6 +899,7 @@ services:
   # MANTICORE
   manticore-{{$domino.label}}:
     image: "{{.registry_service_path}}/manticore:17.5.1-1"
+    stop_grace_period: 60s
     environment:
       - EXTRA=0
       - MCL=1
@@ -921,8 +922,18 @@ services:
       {{- end}}
     {{- if gt .mysql_server_id 0}}
     ports:
-      - "9312:9312"
-      - "9360-9361:9360-9361"
+      - target: 9312
+        published: 9312
+        protocol: tcp
+        mode: host
+      - target: 9360
+        published: 9360
+        protocol: tcp
+        mode: host
+      - target: 9361
+        published: 9361
+        protocol: tcp
+        mode: host
     {{- end}}
     configs:
       - source: "manticore-conf"
